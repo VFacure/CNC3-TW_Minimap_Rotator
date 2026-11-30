@@ -4,6 +4,9 @@
 #include <math.h>
 #include "camera_adapter.h"
 #include "vcache.h"
+#include "sites.h"
+void mr_log(const char*,...);
+void mr_radar_layout_bind(void);
 _Static_assert(sizeof(void*)==4,"Tiberium Wars adapter requires x86");
 typedef struct {float x,y,z;} Point3;
 typedef void (__cdecl *Corners)(Point3*,Point3*,Point3*,Point3*,float);
@@ -20,28 +23,26 @@ static int readable(const void *p,SIZE_T bytes){
  uintptr_t a=(uintptr_t)p,e=(uintptr_t)m.BaseAddress+m.RegionSize;
  return a<e&&bytes<=e-a;
 }
+/* Finds every engine site by its instructions (sites.c): Tiberium Wars 1.9 and 1.10 both bind.
+   On any other layout nothing is hooked, DirectInput keeps forwarding and the log says why. */
 int mr_camera_bind(void){
- const BYTE *b=(const BYTE*)GetModuleHandleW(NULL);bound=0;mr_vc_reset(&vc);
- if((uintptr_t)b!=0x400000||!readable(b,4096))return 0;
- const IMAGE_DOS_HEADER *dos=(const IMAGE_DOS_HEADER*)b;
- if(dos->e_magic!=IMAGE_DOS_SIGNATURE||dos->e_lfanew<0||dos->e_lfanew>2048)return 0;
- const IMAGE_NT_HEADERS32 *nt=(const IMAGE_NT_HEADERS32*)(b+dos->e_lfanew);
- if(nt->Signature!=IMAGE_NT_SIGNATURE||nt->FileHeader.Machine!=IMAGE_FILE_MACHINE_I386||nt->OptionalHeader.Magic!=IMAGE_NT_OPTIONAL_HDR32_MAGIC||nt->OptionalHeader.SizeOfImage<0x8129e0)return 0;
- static const BYTE sig[]={0x55,0x8b,0xec,0x83,0xec,0x20,0x57,0x33,0xff,0x39,0x7d,0x08,0x0f,0x84,0x9f,0x00};
- if(!readable((void*)0x4a5f8f,sizeof(sig))||memcmp((void*)0x4a5f8f,sig,sizeof(sig)))return 0;
+ const char *why="";bound=0;mr_vc_reset(&vc);
+ if(!mr_sites_resolve((BYTE*)GetModuleHandleW(NULL),&why)){
+  mr_log("Minimap rotation off: engine code not recognised (%s). Tiberium Wars 1.9 and 1.10 are supported.",why);return 0;}
+ mr_radar_layout_bind();
  bound=1;return 1;
 }
 static int camera_angle(double *angle){
  if(!bound||!angle)return 0;
  /* The projection helper dereferences the display and camera-manager globals. */
- void *display=*(void**)0xc090d0;BYTE *manager=*(BYTE**)0xc129dc;
+ void *display=*mr_sites.display;BYTE *manager=*mr_sites.manager;
  if(!mr_vc_readable(&vc,0,display,4)||!mr_vc_readable(&vc,1,manager,0x28))return 0;
  BYTE **start=*(BYTE***)(manager+0x18),**end=*(BYTE***)(manager+0x1c);
  unsigned index=*(unsigned*)(manager+0x24);
  uintptr_t lo=(uintptr_t)start,hi=(uintptr_t)end;
  if(hi<lo||hi-lo>4096||index>=(hi-lo)/4||!mr_vc_readable(&vc,2,start,(index+1)*4)||!mr_vc_readable(&vc,3,start[index],4))return 0;
  Point3 tl,tr,br,bl;
- ((Corners)0x4a5f8f)(&tl,&tr,&br,&bl,0.0f);
+ ((Corners)(void*)mr_sites.corners)(&tl,&tr,&br,&bl,0.0f);
  double dx=(double)tr.x-tl.x,dy=(double)tr.y-tl.y;
  if(!isfinite(dx)||!isfinite(dy)||hypot(dx,dy)<1e-6)return 0;
  /* Map pixels invert world Y. Rotate the projected camera-right vector to +X. */

@@ -2,7 +2,7 @@ param([string]$ZigPath)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'tools/common.ps1')
 $cc = Get-ZigCompiler $ZigPath
-$sources = @('extension.c','executable_guard.c','camera_adapter.c','composite.c',
+$sources = @('extension.c','executable_guard.c','sites.c','camera_adapter.c','composite.c',
              'radar_layout.c','runtime.c','log.c','dinput_proxy.c','notices.c','dinput8.def') |
     ForEach-Object { Join-Path $PSScriptRoot "source/$_" }
 $buildDir = Join-Path $PSScriptRoot 'build'

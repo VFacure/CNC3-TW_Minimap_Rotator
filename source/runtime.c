@@ -3,6 +3,7 @@
 #include <string.h>
 #include <d3dx9.h>
 #include "composite.h"
+#include "sites.h"
 #include "../tools/minhook/include/MinHook.h"
 void mr_radar_layout(void*);
 typedef void (__thiscall *RadarUpdate)(void*);
@@ -10,12 +11,13 @@ static RadarUpdate radar_original;
 static void __fastcall radar_update(void *self,void *unused){(void)unused;radar_original(self);mr_radar_layout(self);}
 typedef struct {float x,y;} Vec2;
 typedef void (__thiscall *ViewBoxFn)(void*,const Vec2*,const Vec2*);
-static ViewBoxFn viewbox_original=(ViewBoxFn)0x9c768b;
+static ViewBoxFn viewbox_original;
+void *mr_parse_target;
 static void __fastcall viewbox(void *self,void *unused,const Vec2 *pos,const Vec2 *size){
  (void)unused;viewbox_original(self,pos,size);if(pos&&size)mr_composite_observe(pos->x,pos->y,size->x,size->y);
 }
 __attribute__((naked)) static void parse_coordinates(void){
- __asm__ volatile("pushl 4(%esp)\n\tmovl $0x9c1879,%eax\n\tcall *%eax\n\taddl $4,%esp\n\tpushl %eax\n\tpushl %esi\n\tcall _mr_input_remap\n\taddl $4,%esp\n\tpopl %eax\n\tret\n\t");
+ __asm__ volatile("pushl 4(%esp)\n\tmovl _mr_parse_target,%eax\n\tcall *%eax\n\taddl $4,%esp\n\tpushl %eax\n\tpushl %esi\n\tcall _mr_input_remap\n\taddl $4,%esp\n\tpopl %eax\n\tret\n\t");
 }
 static HRESULT (WINAPI *real_texture)(LPDIRECT3DDEVICE9,UINT,UINT,UINT,DWORD,D3DFORMAT,D3DPOOL,LPDIRECT3DTEXTURE9*);
 static HRESULT (WINAPI *real_effect)(LPDIRECT3DDEVICE9,LPCVOID,UINT,const D3DXMACRO*,LPD3DXINCLUDE,DWORD,LPD3DXEFFECTPOOL,LPD3DXEFFECT*,LPD3DXBUFFER*);
@@ -33,16 +35,19 @@ static int write_patch(void *at,const void *data,SIZE_T size){
  if(!VirtualProtect(at,size,old,&temp))ok=0;return ok;
 }
 static void rollback(void){while(patch_count){Patch *p=&patches[--patch_count];DWORD old,temp;if(VirtualProtect(p->at,p->size,PAGE_EXECUTE_READWRITE,&old)){memcpy(p->at,p->original,p->size);FlushInstructionCache(GetCurrentProcess(),p->at,p->size);VirtualProtect(p->at,p->size,old,&temp);}}}
+/* Every address comes from mr_sites (resolved by mr_camera_bind); each is re-checked here. */
 int mr_runtime_install(void){
- const BYTE update_prefix[6]={0x55,0x8b,0xec,0x83,0xec,0x0c};
- if(memcmp((void*)0x9b1eb1,update_prefix,6))return 0;
- const uintptr_t calls[]={0x9c19fb,0x9c1a75,0x9c1aff,0x9c1b25,0x9c1baf,0x9c1bd5};
- if(*(uintptr_t*)0xb005c8!=0x9c768b)return 0;
- for(unsigned i=0;i<6;i++){BYTE *at=(BYTE*)calls[i];int32_t rel;memcpy(&rel,at+1,4);if(at[0]!=0xe8||calls[i]+5+rel!=0x9c1879)return 0;}
+ const MRSites *s=&mr_sites;
+ if(!s->radar_update||!s->viewbox||!s->viewbox_slot||!s->parse)return 0;
+ void *update=s->radar_update;
+ uintptr_t calls[6];
+ if(*s->viewbox_slot!=(uintptr_t)s->viewbox)return 0;
+ for(unsigned i=0;i<6;i++){BYTE *at=s->parse_calls[i];int32_t rel;memcpy(&rel,at+1,4);if(at[0]!=0xe8||at+5+rel!=s->parse)return 0;calls[i]=(uintptr_t)at;}
+ viewbox_original=(ViewBoxFn)(void*)s->viewbox;mr_parse_target=s->parse;
  BYTE *base=(BYTE*)GetModuleHandleW(NULL);IMAGE_DOS_HEADER *dos=(void*)base;IMAGE_NT_HEADERS32 *nt=(void*)(base+dos->e_lfanew);
  IMAGE_IMPORT_DESCRIPTOR *imports=(void*)(base+nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress);
  MH_STATUS mh=MH_Initialize();if(mh!=MH_OK&&mh!=MH_ERROR_ALREADY_INITIALIZED)return 0;
- if(MH_CreateHook((void*)0x9b1eb1,(void*)&radar_update,(void**)&radar_original)!=MH_OK)return 0;
+ if(MH_CreateHook(update,(void*)&radar_update,(void**)&radar_original)!=MH_OK)return 0;
  unsigned found=0;
  for(;imports->Name;imports++){
   if(_stricmp((char*)base+imports->Name,"d3dx9_29.dll"))continue;
@@ -57,11 +62,11 @@ int mr_runtime_install(void){
   }
  }
  if(!found)goto fail;
- void *render=(void*)&viewbox;if(!write_patch((void*)0xb005c8,&render,4))goto fail;
+ void *render=(void*)&viewbox;if(!write_patch(s->viewbox_slot,&render,4))goto fail;
  for(unsigned i=0;i<6;i++){BYTE patch[5]={0xe8};uint32_t rel=(uint32_t)(uintptr_t)&parse_coordinates-(uint32_t)calls[i]-5;memcpy(patch+1,&rel,4);if(!write_patch((void*)calls[i],patch,5))goto fail;}
- if(MH_EnableHook((void*)0x9b1eb1)!=MH_OK)goto fail;
+ if(MH_EnableHook(update)!=MH_OK)goto fail;
  mr_log("Runtime installed: %u D3DX capture imports, view-box observer, six coordinate parsers",found);return 1;
- fail:MH_DisableHook((void*)0x9b1eb1);MH_RemoveHook((void*)0x9b1eb1);rollback();mr_log("Runtime installation rolled back");return 0;
+ fail:MH_DisableHook(update);MH_RemoveHook(update);rollback();mr_log("Runtime installation rolled back");return 0;
 }
 
 #ifdef MR_TESTING

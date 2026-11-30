@@ -23,7 +23,8 @@ radar too.
 
 1. Close the game.
 2. Download the ZIP from [Releases](https://github.com/VFacure/CNC3-TW_Minimap_Rotator/releases/latest).
-3. Put `dinput8.dll` in the game's `RetailExe/1.9` folder, beside `cnc3game.dat`.
+3. Put `dinput8.dll` beside `cnc3game.dat` in the game's `RetailExe` folder: `RetailExe/1.10` for the base game on
+   Steam or the EA app (the 2025 update), `RetailExe/1.9` for mods made for 1.9. Put a copy in both to have it everywhere.
 4. Start the game and hold **Alt** while you rotate the camera.
 
 **Uninstall:** close the game and delete `dinput8.dll`. If another mod or wrapper already uses a `dinput8.dll`, don't
@@ -31,9 +32,11 @@ overwrite it: the two need a compatibility fix first.
 
 ## Compatibility
 
-- **Tiberium Wars 1.9**, including the 4 GB (Large Address Aware) patched game.
-- Works in the base game and in mods built on the 1.9 engine. Custom HUDs and other DLL wrappers may need extra support.
-- If it doesn't recognise your game's engine, it simply stays off and the game plays normally.
+- **Tiberium Wars 1.9** (retail, The First Decade, Origin, Steam) and the **2025 update, 1.10** (Steam, EA app),
+  including the 4 GB (Large Address Aware) patched game. No exact game file is required.
+- Works in the base game and in mods. Custom HUDs and other DLL wrappers may need extra support.
+- If it doesn't recognise your game's engine (the patches before 1.9), it simply stays off, the game plays normally,
+  and `MinimapRotator.log` says why.
 - Playing **Kane's Wrath**? Get [Minimap Rotator for Kane's Wrath](https://github.com/VFacure/CNC3-KW_Minimap_Rotator).
 - Goes well with [Zoom Limit Remover](https://github.com/VFacure/CNC3-TW_Zoom_LimitRemover): pull the camera out and
   spin the map.
@@ -59,7 +62,7 @@ The DLL is unsigned. Source, build scripts and SHA-256 checksums are provided so
 
 Recognizes the x86 Tiberium Wars engine (`cnc3game.dat` or `cnc3game.exe`) without an executable SHA-256 allowlist. The 4 GB / Large Address Aware patch and changes to PE timestamps or checksums no longer disable rotation.
 
-Before installing hooks, the DLL checks the engine's in-memory camera function, radar update, view-box pointer and input call sites. These checks target the supported Tiberium Wars 1.9 layout. A different engine layout still needs matching hook locations; identifying a file as Tiberium Wars does not make arbitrary addresses compatible. Unsupported layouts keep DirectInput forwarding and leave rotation disabled.
+Before installing hooks, the DLL finds every engine site it uses by its instructions (`source/sites.c`), not by fixed addresses: the camera projection helper and its two globals, the radar update, the view-box renderer and its vtable slot, the click-coordinate parser and its six call sites, the radar gadget's vtable, and the APT getter and setter. Each signature comes from 1.9, with the bytes of moved addresses and call targets wildcarded, and must match exactly once. Tiberium Wars 1.9 and 1.10 hold the same code at different addresses (the helper is at RVA `0xa5f8f` on 1.9 and `0x46a596` on 1.10); both resolve. If any site is missing or ambiguous, nothing is hooked, DirectInput keeps forwarding, and the log names the site.
 
 It loads from the base game and does not need to be added to each mod. Custom HUDs and other DLL wrappers may need additional support. Download checksums remain available for verifying release files; they do not control runtime activation.
 
@@ -73,10 +76,10 @@ On Windows, install [Zig 0.13.0](https://ziglang.org/download/0.13.0/) and run:
 
 ```powershell
 .\build.ps1 -ZigPath C:\Tools\zig\zig.exe
-.\test.ps1 -ZigPath C:\Tools\zig\zig.exe -SkipBuild
+.\test.ps1 -ZigPath C:\Tools\zig\zig.exe -SkipBuild -GameExecutable C:\Games\CNC3\RetailExe\1.9\cnc3game.dat,C:\Games\CNC3\RetailExe\1.10\cnc3game.dat
 .\package.ps1 -ZigPath C:\Tools\zig\zig.exe -SkipBuild
 ```
 
-The DLL is written to `build/dinput8.dll`; the release ZIP goes to `dist/`. The tests run outside the game, including a Direct3D 9 rendering check.
+The DLL is written to `build/dinput8.dll`; the release ZIP goes to `dist/`. The tests run outside the game, including a Direct3D 9 rendering check. With `-GameExecutable`, the engine-site test reads each given engine file (it never runs it) and checks that every site resolves.
 
 Project code is [MIT licensed](LICENSE). Vendored [MinHook 1.3.4](https://github.com/TsudaKageyu/minhook/tree/c3fcafdc10146beb5919319d0683e44e3c30d537) retains its BSD licenses in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).

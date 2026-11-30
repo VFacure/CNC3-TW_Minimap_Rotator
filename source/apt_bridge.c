@@ -4,11 +4,11 @@
 #include "camera_adapter.h"
 #include "minimap_transform.h"
 #include "apt_bridge.h"
+#include "sites.h"
 static int ready;
 typedef void (__cdecl *SetVariable)(const char*,const char*);
 int mr_apt_bind(void){
- static const unsigned char signature[]={0x55,0x8b,0xec,0x83,0xec,0x0c,0x33,0xc0,0x40};
- ready=mr_camera_bind() && !memcmp((void*)0x852829,signature,sizeof(signature));return ready;
+ ready=mr_camera_bind() && mr_sites.set_variable!=NULL;return ready;
 }
 static int set(unsigned level,const char *root,const char *key,double number){
  char path[1024],value[64];
@@ -16,7 +16,7 @@ static int set(unsigned level,const char *root,const char *key,double number){
  if(n<0||(size_t)n>=sizeof(path))return 0;
  n=snprintf(value,sizeof(value),"%.9g",number);
  if(n<0||(size_t)n>=sizeof(value))return 0;
- ((SetVariable)0x852829)(path,value);return 1;
+ ((SetVariable)(void*)mr_sites.set_variable)(path,value);return 1;
 }
 int mr_apt_panel_rect(unsigned level,const char *root,double map_x,double map_y,double w,double h,double angle){
  MRTransform t;

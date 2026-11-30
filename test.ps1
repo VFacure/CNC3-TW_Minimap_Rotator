@@ -1,4 +1,4 @@
-param([string]$ZigPath, [switch]$SkipBuild)
+param([string]$ZigPath, [switch]$SkipBuild, [string[]]$GameExecutable)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'tools/common.ps1')
 $cc = Get-ZigCompiler $ZigPath
@@ -21,6 +21,10 @@ Run-Test -Name test_proxy -Files @(Join-Path $PSScriptRoot 'tests/test_proxy.c')
 $startupFiles = @((Join-Path $PSScriptRoot 'tests/test_proxy_startup.c'), (Join-Path $PSScriptRoot 'source/dinput_proxy.c')) + $MinHookSources
 Run-Test -Name test_proxy_startup -Files $startupFiles -Defines @('-DMR_ENABLE_GAME_HOOKS=1')
 Run-Test -Name test_dll -Files @(Join-Path $PSScriptRoot 'tests/test_dll.c') -RunArguments @($dll)
-Run-Test -Name test_radar_layout -Files @((Join-Path $PSScriptRoot 'tests/test_radar_layout.c'), (Join-Path $PSScriptRoot 'source/radar_layout.c'))
+Run-Test -Name test_radar_layout -Files @((Join-Path $PSScriptRoot 'tests/test_radar_layout.c'), (Join-Path $PSScriptRoot 'source/radar_layout.c'), (Join-Path $PSScriptRoot 'source/sites.c'))
+# The engine sites, resolved in real engine files (read only, never run): pass every cnc3game.dat to check.
+if ($GameExecutable) {
+    Run-Test -Name test_sites -Files @((Join-Path $PSScriptRoot 'tests/test_sites.c'), (Join-Path $PSScriptRoot 'source/sites.c')) -RunArguments $GameExecutable
+} else { Write-Warning 'No -GameExecutable given: the engine-site test was skipped.' }
 $gpuFiles = @((Join-Path $PSScriptRoot 'tests/test_composite.c'), (Join-Path $PSScriptRoot 'source/composite.c')) + $MinHookSources
 Run-Test -Name test_composite -Files $gpuFiles -Libraries @('-ld3d9','-lgdi32')

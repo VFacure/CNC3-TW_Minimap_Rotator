@@ -4,20 +4,26 @@
 #include <stdio.h>
 #include <string.h>
 #include "composite.h"
+#include "sites.h"
 typedef struct {unsigned level;const char *path;} AptRef;
 typedef double (__cdecl *GetNumber)(const AptRef*,const char*);
 typedef void (__cdecl *SetVariable)(const char*,const char*);
-static GetNumber read_number=(GetNumber)0x9a6105;
-static SetVariable write_variable=(SetVariable)0x852829;
+static GetNumber read_number;
+static SetVariable write_variable;
+static uintptr_t gadget_vtable;
+/* Takes the APT functions and the radar gadget's vtable from the resolved sites. */
+void mr_radar_layout_bind(void){
+ read_number=(GetNumber)(void*)mr_sites.get_number;write_variable=(SetVariable)(void*)mr_sites.set_variable;gadget_vtable=mr_sites.gadget_vtable;
+}
 #ifdef MR_TESTING
-void mr_test_layout_api(GetNumber get,SetVariable put){read_number=get;write_variable=put;}
+void mr_test_layout_api(GetNumber get,SetVariable put,uintptr_t vtable){read_number=get;write_variable=put;gadget_vtable=vtable;}
 #endif
 static void set(const AptRef *r,const char *key,double v){
  char path[1024],value[64];int n=snprintf(path,sizeof(path),"_level%u.%s.panel.inputCatcher.%s",r->level,r->path,key);
  if(n<0||(size_t)n>=sizeof(path))return;snprintf(value,sizeof(value),"%.9g",v);write_variable(path,value);
 }
 void mr_radar_layout(void *radar){
- BYTE *g=*(BYTE**)((BYTE*)radar+4);if(!g||*(uintptr_t*)g!=0xaff914)return;
+ BYTE *g=*(BYTE**)((BYTE*)radar+4);if(!g||!gadget_vtable||!read_number||!write_variable||*(uintptr_t*)g!=gadget_vtable)return;
  const AptRef *r=(const AptRef*)(g+4);if(r->level>13||!r->path||strlen(r->path)>850)return;
  GetNumber get=read_number;
  double mx=get(r,"mapX"),my=get(r,"mapY"),mw=get(r,"mapWidth"),mh=get(r,"mapHeight");
