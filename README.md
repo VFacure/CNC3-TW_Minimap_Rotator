@@ -14,8 +14,8 @@ radar too.
   together.
 - **Clicks still land where you aim.** Click the rotated minimap and the camera goes exactly where you clicked.
 - **Nothing squashed.** The scale stays fixed, and rectangular maps fill the whole minimap window.
-- **Works with your mods.** It sits beside the base game, so every mod that runs on Tiberium Wars 1.9 gets it too, with
-  no `.big` file and no per-mod install.
+- **Works with your mods.** It sits beside the base game, so every mod that runs on that game version gets it too,
+  with no `.big` file and no per-mod install.
 - **Light and clean.** One small DLL. No injector, no background program, no network code, and it never changes the
   game's files on disk.
 
@@ -23,8 +23,9 @@ radar too.
 
 1. Close the game.
 2. Download the ZIP from [Releases](https://github.com/VFacure/CNC3-TW_Minimap_Rotator/releases/latest).
-3. Put `dinput8.dll` beside `cnc3game.dat` in the game's `RetailExe` folder: `RetailExe/1.10` for the base game on
-   Steam or the EA app (the 2025 update), `RetailExe/1.9` for mods made for 1.9. Put a copy in both to have it everywhere.
+3. Put `dinput8.dll` beside `cnc3game.dat` in the game's `RetailExe` folder for the version you play: `RetailExe/1.10`
+   for the base game on Steam or the EA app (the 2025 update), `RetailExe/1.9` for mods made for 1.9. Put a copy in
+   each version folder you use to have it everywhere.
 4. Start the game and hold **Alt** while you rotate the camera.
 
 **Uninstall:** close the game and delete `dinput8.dll`. If another mod or wrapper already uses a `dinput8.dll`, don't
@@ -32,11 +33,12 @@ overwrite it: the two need a compatibility fix first.
 
 ## Compatibility
 
-- **Tiberium Wars 1.9** (retail, The First Decade, Origin, Steam) and the **2025 update, 1.10** (Steam, EA app),
-  including the 4 GB (Large Address Aware) patched game. No exact game file is required.
+- **Every Tiberium Wars version, 1.0 to 1.9** (retail, The First Decade, Origin, Steam, with or without the original
+  copy protection) and the **2025 update, 1.10** (Steam, EA app), including the 4 GB (Large Address Aware) patched game.
+  No exact game file is required.
 - Works in the base game and in mods. Custom HUDs and other DLL wrappers may need extra support.
-- If it doesn't recognise your game's engine (the patches before 1.9), it simply stays off, the game plays normally,
-  and `MinimapRotator.log` says why.
+- If it doesn't recognise your game's engine, it simply stays off, the game plays normally, and `MinimapRotator.log`
+  says why.
 - Playing **Kane's Wrath**? Get [Minimap Rotator for Kane's Wrath](https://github.com/VFacure/CNC3-KW_Minimap_Rotator).
 - Goes well with [Zoom Limit Remover](https://github.com/VFacure/CNC3-TW_Zoom_LimitRemover): pull the camera out and
   spin the map.
@@ -62,7 +64,7 @@ The DLL is unsigned. Source, build scripts and SHA-256 checksums are provided so
 
 Recognizes the x86 Tiberium Wars engine (`cnc3game.dat` or `cnc3game.exe`) without an executable SHA-256 allowlist. The 4 GB / Large Address Aware patch and changes to PE timestamps or checksums no longer disable rotation.
 
-Before installing hooks, the DLL finds every engine site it uses by its instructions (`source/sites.c`), not by fixed addresses: the camera projection helper and its two globals, the radar update, the view-box renderer and its vtable slot, the click-coordinate parser and its six call sites, the radar gadget's vtable, and the APT getter and setter. Each signature comes from 1.9, with the bytes of moved addresses and call targets wildcarded, and must match exactly once. Tiberium Wars 1.9 and 1.10 hold the same code at different addresses (the helper is at RVA `0xa5f8f` on 1.9 and `0x46a596` on 1.10); both resolve. If any site is missing or ambiguous, nothing is hooked, DirectInput keeps forwarding, and the log names the site.
+Before installing hooks, the DLL finds every engine site it uses by its instructions (`source/sites.c`), not by fixed addresses: the camera projection helper and its two globals, the radar update, the view-box renderer and its vtable slot, the click-coordinate parser and its six call sites, the radar gadget's vtable, and the APT getter and setter. Each signature comes from 1.9, with the bytes of moved addresses and call targets wildcarded, and must match exactly once. Every Tiberium Wars build holds the same code at a different address (the helper is at RVA `0xa5f8f` on 1.9 and `0x46a596` on 1.10); every build from 1.0 to 1.10 resolves, the copy-protected executables included. Every memory check walks all the memory regions a range spans: in a running game a section is many regions (written `.data` pages become private, and other hook DLLs re-protect code pages), and version 1.1, which expected one region per section, switched itself off in the game although its tests passed. If any site is missing or ambiguous, nothing is hooked, DirectInput keeps forwarding, and the log names the site.
 
 It loads from the base game and does not need to be added to each mod. Custom HUDs and other DLL wrappers may need additional support. Download checksums remain available for verifying release files; they do not control runtime activation.
 
@@ -80,6 +82,6 @@ On Windows, install [Zig 0.13.0](https://ziglang.org/download/0.13.0/) and run:
 .\package.ps1 -ZigPath C:\Tools\zig\zig.exe -SkipBuild
 ```
 
-The DLL is written to `build/dinput8.dll`; the release ZIP goes to `dist/`. The tests run outside the game, including a Direct3D 9 rendering check. With `-GameExecutable`, the engine-site test reads each given engine file (it never runs it) and checks that every site resolves.
+The DLL is written to `build/dinput8.dll`; the release ZIP goes to `dist/`. The tests run outside the game, including a Direct3D 9 rendering check. With `-GameExecutable`, the engine-site test reads each given engine file (it never runs it) and checks that every site resolves, both freshly mapped and in the state a running game is in.
 
 Project code is [MIT licensed](LICENSE). Vendored [MinHook 1.3.4](https://github.com/TsudaKageyu/minhook/tree/c3fcafdc10146beb5919319d0683e44e3c30d537) retains its BSD licenses in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).

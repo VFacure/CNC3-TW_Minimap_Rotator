@@ -25,6 +25,8 @@ Run-Test -Name test_radar_layout -Files @((Join-Path $PSScriptRoot 'tests/test_r
 # The engine sites, resolved in real engine files (read only, never run): pass every cnc3game.dat to check.
 if ($GameExecutable) {
     Run-Test -Name test_sites -Files @((Join-Path $PSScriptRoot 'tests/test_sites.c'), (Join-Path $PSScriptRoot 'source/sites.c')) -RunArguments $GameExecutable
+    # The same search in the running-game state (mapped as images, never run), linked away from 0x400000.
+    Run-Test -Name test_running_image -Files @((Join-Path $PSScriptRoot 'tests/test_running_image.c'), (Join-Path $PSScriptRoot 'source/sites.c')) -RunArguments $GameExecutable -Libraries @('-Wl,--image-base=0x30000000')
 } else { Write-Warning 'No -GameExecutable given: the engine-site test was skipped.' }
 $gpuFiles = @((Join-Path $PSScriptRoot 'tests/test_composite.c'), (Join-Path $PSScriptRoot 'source/composite.c')) + $MinHookSources
 Run-Test -Name test_composite -Files $gpuFiles -Libraries @('-ld3d9','-lgdi32')
